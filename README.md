@@ -70,7 +70,7 @@ python -m unittest discover -s tests -v          # 跑测试
 会自动回退成 `--plan latest`（取最近一次实验的方案），不再报 Traceback。
 
 `t1_adult` 是真实数据任务（1000 行 Adult 子集，正负比 750/250）：线性模型上限约 0.845，达不到 0.85 阈值，
-归因会在第 2 轮把模型升级为随机森林，实测 0.5230 → 0.8560，两轮达标（需 `pip install -r requirements.txt`，
+归因会在第 2 轮把模型升级为随机森林，实测 0.5150 → 0.8538，两轮达标（2026-12-17，`run_20261217_131505_210e60`；需 `pip install -r requirements.txt`，
 其中包含 scikit-learn；跳过的旧报告 `reports/run_20261118_204250_82d7aa` 可作修复前对比）。
 
 该任务的配置启用了留出集复验（`holdout_ratio: 0.2`）：1000 行中先切 200 行留出集，K 折只在其余 800 行上做，
