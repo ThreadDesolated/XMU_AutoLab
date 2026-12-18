@@ -143,14 +143,26 @@ class BatchDeleteRequest(BaseModel):
     run_ids: list[str]
 
 
+class CsvUploadRequest(BaseModel):
+    """POST /api/tasks/upload 的请求体：CSV 文本 + 可选目标列/任务类型。"""
+
+    filename: str = "upload.csv"
+    content: str
+    target: str = ""
+    task_type: str = ""
+    metric: str = ""
+    threshold: float | None = None
+
+
 def list_tasks() -> list[dict]:
-    """列出 configs/tasks 下的任务配置。"""
+    """列出内置任务与用户上传生成的任务。"""
     tasks = []
-    for path in sorted(config.TASK_DIR.glob("*.json")):
-        try:
-            tasks.append(json.loads(path.read_text(encoding="utf-8")))
-        except json.JSONDecodeError:
-            continue
+    for task_dir in (config.TASK_DIR, config.UPLOAD_TASK_DIR):
+        for path in sorted(task_dir.glob("*.json")):
+            try:
+                tasks.append(json.loads(path.read_text(encoding="utf-8")))
+            except (json.JSONDecodeError, OSError):
+                continue
     return tasks
 
 
@@ -167,6 +179,7 @@ def create_app():
     from ..agent.graph import run_agent
     from ..agent.planner import plan_rationale, template_plan
     from ..datasets.loader import load_dataframe
+    from ..datasets.upload import create_task_from_upload
     from ..goal import apply_goal, parse_goal
     from ..profile import profile_dataframe, profile_hash
     from ..schemas import TaskSpec, ValidationError
@@ -277,6 +290,21 @@ def create_app():
     @app.get("/api/tasks")
     def tasks() -> list[dict]:
         return list_tasks()
+
+    @app.post("/api/tasks/upload")
+    def upload_task(req: CsvUploadRequest) -> dict:
+        """前台把 CSV 文本读进来 POST 到这里（不依赖 python-multipart）。"""
+        try:
+            return create_task_from_upload(
+                req.filename,
+                req.content,
+                target=req.target,
+                task_type=req.task_type,
+                metric=req.metric,
+                threshold=req.threshold,
+            )
+        except ValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @app.get("/api/stats")
     def stats() -> dict:

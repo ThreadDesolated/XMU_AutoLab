@@ -125,10 +125,31 @@ _CAPACITY_RANK = {
     "nearest_centroid": 0,
     "logistic_gd": 1,
     "linear_gd": 1,
+    "knn": 2,
+    "knn_regressor": 2,
     "random_forest": 2,
     "random_forest_regressor": 2,
+    "extra_trees": 3,
+    "extra_trees_regressor": 3,
+    "gradient_boosting": 4,
+    "gradient_boosting_regressor": 4,
 }
 _LINEAR_KINDS = ("logistic_gd", "linear_gd")
+_TREE_CLASSIFIERS = ("random_forest", "extra_trees", "gradient_boosting")
+_TREE_REGRESSORS = (
+    "random_forest_regressor",
+    "extra_trees_regressor",
+    "gradient_boosting_regressor",
+)
+#: 树集成模型的默认深度/树数上限，用于把归因动作限制在白名单参数区间内。
+_TREE_PARAM_LIMITS = {
+    "random_forest": (8, 20, 300, 500),
+    "extra_trees": (10, 20, 300, 500),
+    "gradient_boosting": (3, 8, 150, 400),
+    "random_forest_regressor": (12, 20, 300, 500),
+    "extra_trees_regressor": (12, 20, 300, 500),
+    "gradient_boosting_regressor": (3, 8, 150, 400),
+}
 _STRONG_LINEAR_MODEL = {
     "kind": "logistic_gd",
     "params": {"lr": 0.1, "epochs": 400, "l2": 0.001},
@@ -175,13 +196,15 @@ def _capacity_fix(
     - accuracy 这类指标不默认加 balanced，只有 f1_macro 才沿用/启用类权重。
     """
     if task_type == "regression":
-        if model_kind == "random_forest_regressor":
-            depth = int(model_params.get("max_depth", 12) or 12)
-            n_estimators = int(model_params.get("n_estimators", 300) or 300)
+        if model_kind in _TREE_REGRESSORS:
+            depth_default, depth_cap, n_floor, n_cap = _TREE_PARAM_LIMITS[model_kind]
+            depth = int(model_params.get("max_depth", depth_default) or depth_default)
+            n_estimators = int(model_params.get("n_estimators", n_floor) or n_floor)
+            step = 50 if model_kind == "gradient_boosting_regressor" else 100
             return {
                 "set_model_params": {
-                    "max_depth": min(20, depth + 2),
-                    "n_estimators": min(500, max(300, n_estimators + 100)),
+                    "max_depth": min(depth_cap, depth + 2),
+                    "n_estimators": min(n_cap, max(n_floor, n_estimators + step)),
                 }
             }
         if _sklearn_available():
@@ -191,13 +214,15 @@ def _capacity_fix(
             "set_model_params": {"epochs": min(2000, max(300, epochs) + 300)},
             "add_ops": [{"op": "scale_standard", "params": {}}],
         }
-    if model_kind == "random_forest":
-        depth = int(model_params.get("max_depth", 8) or 8)
-        n_estimators = int(model_params.get("n_estimators", 300) or 300)
+    if model_kind in _TREE_CLASSIFIERS:
+        depth_default, depth_cap, n_floor, n_cap = _TREE_PARAM_LIMITS[model_kind]
+        depth = int(model_params.get("max_depth", depth_default) or depth_default)
+        n_estimators = int(model_params.get("n_estimators", n_floor) or n_floor)
+        step = 50 if model_kind == "gradient_boosting" else 100
         return {
             "set_model_params": {
-                "max_depth": min(20, depth + 2),
-                "n_estimators": min(500, max(300, n_estimators + 100)),
+                "max_depth": min(depth_cap, depth + 2),
+                "n_estimators": min(n_cap, max(n_floor, n_estimators + step)),
             }
         }
     if _sklearn_available():
@@ -212,9 +237,10 @@ def _regularize_fix(model_kind: str, model_params: dict, metric: str = "") -> di
     """过拟合时按模型类型收缩容量（参数必须在白名单范围内）。"""
     if model_kind in _LINEAR_KINDS:
         return {"set_model_params": {"l2": 0.01, "epochs": 200}}
-    if model_kind in ("random_forest", "random_forest_regressor"):
-        depth = int(model_params.get("max_depth", 8) or 8)
-        return {"set_model_params": {"max_depth": max(2, depth - 2)}}
+    if model_kind in _TREE_CLASSIFIERS + _TREE_REGRESSORS:
+        depth_default, depth_cap = _TREE_PARAM_LIMITS[model_kind][:2]
+        depth = int(model_params.get("max_depth", depth_default) or depth_default)
+        return {"set_model_params": {"max_depth": max(2, min(depth_cap, depth - 2))}}
     return {"set_model": _strong_linear(metric)}
 
 
@@ -223,8 +249,9 @@ def _timeout_fix(model_kind: str, model_params: dict) -> dict:
     fix: dict = {"reduce_splits": True}
     if model_kind in _LINEAR_KINDS:
         fix["set_model_params"] = {"epochs": 150}
-    elif model_kind in ("random_forest", "random_forest_regressor"):
-        n_estimators = int(model_params.get("n_estimators", 300) or 300)
+    elif model_kind in _TREE_CLASSIFIERS + _TREE_REGRESSORS:
+        n_floor = _TREE_PARAM_LIMITS[model_kind][2]
+        n_estimators = int(model_params.get("n_estimators", n_floor) or n_floor)
         fix["set_model_params"] = {"n_estimators": max(50, n_estimators // 2)}
     return fix
 

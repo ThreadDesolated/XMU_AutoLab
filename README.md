@@ -158,6 +158,12 @@ python -m autolab serve --port 8000
   运行中/不存在的记录会在提示里列出；批量接口 `DELETE /api/runs`（body `{"run_ids": [...]}`，
   一次最多 100 条）；
 - 接口文档在 `/docs`（Swagger），健康检查 `/api/health`。
+- 支持上传自己的 CSV：左侧「上传 CSV 新建任务」选文件（UTF-8 或 GB18030 编码），自动识别任务类型与目标列
+  （默认最后一列是目标，≥2 个取值；二分类 / 多分类 / 回归自动推断），上传后在任务下拉框里直接出现。
+  分类目标可以是字符串，类别多时 5 折会按最小类别样本数自动降到 2–4 折；数据与配置分开存放在
+  `data/uploads/` 与 `configs/tasks_uploaded/`，上传接口是 `POST /api/tasks/upload`（JSON 文本，不依赖
+  python-multipart）。上传后默认阈值 0.85（accuracy）/0.75（f1_macro）/0.5（mae、rmse、r2），
+  可在「实验目标」框里写「准确率 0.9 以上，最多 5 轮」覆盖。
 
 前端源码在 `autolab/serving/web/`（`index.html` / `app.js` / `style.css`），纯静态、无需 Node 构建；后端由 `autolab/serving/server.py` 挂载 `/panel` 静态目录并在 `/` 返回面板首页。
 
@@ -257,6 +263,22 @@ python -m autolab serve --port 8000
 ```
 
 非法方案（未知算子 / 参数越界 / 超长）会被 `sandbox/validate.py` 拦下，并自动回退到模板方案——保证现场演示不会因为模型幻觉直接崩掉。
+
+当前模型白名单共 11 个（分类 + 回归成对）：
+
+| 家族 | 分类 | 回归 |
+|---|---|---|
+| 弱基线 / 线性 | `nearest_centroid`、`logistic_gd` | `linear_gd` |
+| 随机森林 | `random_forest` | `random_forest_regressor` |
+| 极端随机树 | `extra_trees` | `extra_trees_regressor` |
+| 梯度提升 | `gradient_boosting` | `gradient_boosting_regressor` |
+| K 近邻 | `knn` | `knn_regressor` |
+
+这 6 个新模型（以及原有的 `random_forest` 两个）依赖 scikit-learn，缺少依赖时拟合会抛出中文
+`ValidationError`（无 sklearn 时归因会自动退回线性模型）；参数范围以
+`configs/whitelist_ops.json` 为准。归因的「容量升级」识别随机森林、极端随机树、梯度提升三个树族；
+到达容量上限时按当前模型族加树/加深，过拟合时收缩深度。`model-info` 对新增的树模型也能输出实际树数、
+节点数与特征重要性摘要。
 
 ## 开发计划（W1–W5，2026-11-02 → 12-05）
 

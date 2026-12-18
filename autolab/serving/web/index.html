@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AutoLab · 实验工作台</title>
-<link rel="stylesheet" href="/panel/style.css?v=12">
+<link rel="stylesheet" href="/panel/style.css?v=13">
 </head>
 <body>
 <header>
@@ -20,6 +20,10 @@
     <label for="task">选择任务</label>
     <select id="task" disabled><option>正在加载任务…</option></select>
     <p id="tasknote" class="muted"></p>
+
+    <label for="csvfile" class="upload-label">上传 CSV 新建任务 <span class="muted">可选</span></label>
+    <input id="csvfile" type="file" accept=".csv,text/csv">
+    <p id="uploadhint" class="muted">第一行写列名，默认最后一列是预测目标；上传后自动识别分类或回归，可在下面改阈值与轮数。</p>
 
     <label for="goal" class="goal-label">实验目标 <span class="muted">可选，用一句话描述</span></label>
     <div class="goal-box">
@@ -76,6 +80,6 @@
     </section>
   </main>
 </div>
-<script src="/panel/app.js?v=13"></script>
+<script src="/panel/app.js?v=14"></script>
 </body>
 </html>

@@ -13,12 +13,28 @@ import pandas as pd
 
 from ..schemas import ValidationError
 
-try:  # scikit-learn 为可选依赖：缺失时仅 random_forest* 不可用，demo 仍可零依赖运行
+try:  # scikit-learn 为可选依赖：缺失时依赖 sklearn 的模型不可用，demo 仍可零依赖运行
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.ensemble import RandomForestRegressor as _SklearnRandomForestRegressor
+    from sklearn.ensemble import (
+        ExtraTreesClassifier as _SkExtraTreesClassifier,
+        ExtraTreesRegressor as _SkExtraTreesRegressor,
+        GradientBoostingClassifier as _SkGradientBoostingClassifier,
+        GradientBoostingRegressor as _SkGradientBoostingRegressor,
+    )
+    from sklearn.neighbors import (
+        KNeighborsClassifier as _SkKNeighborsClassifier,
+        KNeighborsRegressor as _SkKNeighborsRegressor,
+    )
 except ImportError:  # pragma: no cover - 只可能出现在最小依赖环境
     RandomForestClassifier = None
     _SklearnRandomForestRegressor = None
+    _SkExtraTreesClassifier = None
+    _SkExtraTreesRegressor = None
+    _SkGradientBoostingClassifier = None
+    _SkGradientBoostingRegressor = None
+    _SkKNeighborsClassifier = None
+    _SkKNeighborsRegressor = None
 
 # 由评测协议在切折后处理（需要同时裁剪 X 与 y），Pipeline 中跳过
 SKIP_OPS = {"drop_missing_rows"}
@@ -326,12 +342,217 @@ class RandomForestRegressor:
         return self.model_.predict(np.asarray(X, dtype=np.float64))
 
 
+class ExtraTrees:
+    """sklearn 极端随机树分类器（ExtraTreesClassifier，可选依赖 scikit-learn）。"""
+
+    def __init__(self, params: dict | None = None):
+        p = params or {}
+        self.n_estimators = int(p.get("n_estimators", 300))
+        self.max_depth = int(p.get("max_depth", 10))
+        self.min_samples_leaf = int(p.get("min_samples_leaf", 1))
+        self.class_weight = str(p.get("class_weight", "none"))
+        self.model_ = None
+
+    def fit(self, X, y) -> "ExtraTrees":
+        if _SkExtraTreesClassifier is None:
+            raise ValidationError(
+                "extra_trees 模型依赖 scikit-learn，请先执行 pip install -r requirements.txt"
+            )
+        self.model_ = _SkExtraTreesClassifier(
+            n_estimators=self.n_estimators,
+            max_depth=self.max_depth,
+            min_samples_leaf=self.min_samples_leaf,
+            class_weight="balanced" if self.class_weight == "balanced" else None,
+            random_state=42,
+            n_jobs=1,
+        )
+        self.model_.fit(np.asarray(X, dtype=np.float64), np.asarray(y))
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("extra_trees 模型尚未训练")
+        return self.model_.predict(np.asarray(X, dtype=np.float64))
+
+    def predict_proba(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("extra_trees 模型尚未训练")
+        return self.model_.predict_proba(np.asarray(X, dtype=np.float64))
+
+
+class ExtraTreesRegressor:
+    """sklearn 极端随机树回归器（ExtraTreesRegressor，可选依赖 scikit-learn）。"""
+
+    def __init__(self, params: dict | None = None):
+        p = params or {}
+        self.n_estimators = int(p.get("n_estimators", 300))
+        self.max_depth = int(p.get("max_depth", 12))
+        self.min_samples_leaf = int(p.get("min_samples_leaf", 1))
+        self.model_ = None
+
+    def fit(self, X, y) -> "ExtraTreesRegressor":
+        if _SkExtraTreesRegressor is None:
+            raise ValidationError(
+                "extra_trees_regressor 模型依赖 scikit-learn，请先执行 pip install -r requirements.txt"
+            )
+        self.model_ = _SkExtraTreesRegressor(
+            n_estimators=self.n_estimators,
+            max_depth=self.max_depth,
+            min_samples_leaf=self.min_samples_leaf,
+            random_state=42,
+            n_jobs=1,
+        )
+        self.model_.fit(np.asarray(X, dtype=np.float64), np.asarray(y, dtype=np.float64))
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("extra_trees_regressor 模型尚未训练")
+        return self.model_.predict(np.asarray(X, dtype=np.float64))
+
+
+class GradientBoosting:
+    """sklearn 梯度提升分类器（GradientBoostingClassifier，可选依赖 scikit-learn）。"""
+
+    def __init__(self, params: dict | None = None):
+        p = params or {}
+        self.n_estimators = int(p.get("n_estimators", 150))
+        self.learning_rate = float(p.get("learning_rate", 0.1))
+        self.max_depth = int(p.get("max_depth", 3))
+        self.min_samples_leaf = int(p.get("min_samples_leaf", 1))
+        self.model_ = None
+
+    def fit(self, X, y) -> "GradientBoosting":
+        if _SkGradientBoostingClassifier is None:
+            raise ValidationError(
+                "gradient_boosting 模型依赖 scikit-learn，请先执行 pip install -r requirements.txt"
+            )
+        self.model_ = _SkGradientBoostingClassifier(
+            n_estimators=self.n_estimators,
+            learning_rate=self.learning_rate,
+            max_depth=self.max_depth,
+            min_samples_leaf=self.min_samples_leaf,
+            random_state=42,
+        )
+        self.model_.fit(np.asarray(X, dtype=np.float64), np.asarray(y))
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("gradient_boosting 模型尚未训练")
+        return self.model_.predict(np.asarray(X, dtype=np.float64))
+
+    def predict_proba(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("gradient_boosting 模型尚未训练")
+        return self.model_.predict_proba(np.asarray(X, dtype=np.float64))
+
+
+class GradientBoostingRegressor:
+    """sklearn 梯度提升回归器（GradientBoostingRegressor，可选依赖 scikit-learn）。"""
+
+    def __init__(self, params: dict | None = None):
+        p = params or {}
+        self.n_estimators = int(p.get("n_estimators", 150))
+        self.learning_rate = float(p.get("learning_rate", 0.1))
+        self.max_depth = int(p.get("max_depth", 3))
+        self.min_samples_leaf = int(p.get("min_samples_leaf", 1))
+        self.model_ = None
+
+    def fit(self, X, y) -> "GradientBoostingRegressor":
+        if _SkGradientBoostingRegressor is None:
+            raise ValidationError(
+                "gradient_boosting_regressor 模型依赖 scikit-learn，请先执行 pip install -r requirements.txt"
+            )
+        self.model_ = _SkGradientBoostingRegressor(
+            n_estimators=self.n_estimators,
+            learning_rate=self.learning_rate,
+            max_depth=self.max_depth,
+            min_samples_leaf=self.min_samples_leaf,
+            random_state=42,
+        )
+        self.model_.fit(np.asarray(X, dtype=np.float64), np.asarray(y, dtype=np.float64))
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("gradient_boosting_regressor 模型尚未训练")
+        return self.model_.predict(np.asarray(X, dtype=np.float64))
+
+
+class KNN:
+    """sklearn K 近邻分类器（KNeighborsClassifier）；对特征量纲敏感，通常配合标准化。"""
+
+    def __init__(self, params: dict | None = None):
+        p = params or {}
+        self.n_neighbors = int(p.get("n_neighbors", 5))
+        self.weights = str(p.get("weights", "uniform"))
+        self.model_ = None
+
+    def fit(self, X, y) -> "KNN":
+        if _SkKNeighborsClassifier is None:
+            raise ValidationError(
+                "knn 模型依赖 scikit-learn，请先执行 pip install -r requirements.txt"
+            )
+        self.model_ = _SkKNeighborsClassifier(
+            n_neighbors=self.n_neighbors,
+            weights=self.weights,
+            n_jobs=1,
+        )
+        self.model_.fit(np.asarray(X, dtype=np.float64), np.asarray(y))
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("knn 模型尚未训练")
+        return self.model_.predict(np.asarray(X, dtype=np.float64))
+
+    def predict_proba(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("knn 模型尚未训练")
+        return self.model_.predict_proba(np.asarray(X, dtype=np.float64))
+
+
+class KNNRegressor:
+    """sklearn K 近邻回归器（KNeighborsRegressor）；对特征量纲敏感，通常配合标准化。"""
+
+    def __init__(self, params: dict | None = None):
+        p = params or {}
+        self.n_neighbors = int(p.get("n_neighbors", 5))
+        self.weights = str(p.get("weights", "uniform"))
+        self.model_ = None
+
+    def fit(self, X, y) -> "KNNRegressor":
+        if _SkKNeighborsRegressor is None:
+            raise ValidationError(
+                "knn_regressor 模型依赖 scikit-learn，请先执行 pip install -r requirements.txt"
+            )
+        self.model_ = _SkKNeighborsRegressor(
+            n_neighbors=self.n_neighbors,
+            weights=self.weights,
+            n_jobs=1,
+        )
+        self.model_.fit(np.asarray(X, dtype=np.float64), np.asarray(y, dtype=np.float64))
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        if self.model_ is None:
+            raise ValidationError("knn_regressor 模型尚未训练")
+        return self.model_.predict(np.asarray(X, dtype=np.float64))
+
+
 MODEL_REGISTRY = {
     "nearest_centroid": NearestCentroid,
     "logistic_gd": LogisticGD,
     "linear_gd": LinearGD,
     "random_forest": RandomForest,
     "random_forest_regressor": RandomForestRegressor,
+    "extra_trees": ExtraTrees,
+    "extra_trees_regressor": ExtraTreesRegressor,
+    "gradient_boosting": GradientBoosting,
+    "gradient_boosting_regressor": GradientBoostingRegressor,
+    "knn": KNN,
+    "knn_regressor": KNNRegressor,
 }
 
 

@@ -34,6 +34,7 @@ python -m autolab serve --port 8000
 |---|---|---|
 | GET | `/api/health` | 存活 + 是否配置了 LLM Key |
 | GET | `/api/tasks` | 列出 `configs/tasks/*.json` |
+| POST | `/api/tasks/upload` | 上传 CSV 文本，自动生成 `csv_*` 任务（分类/回归自动识别） |
 | GET | `/api/stats` | 配方库 / 归因库 / 运行记录行数 |
 | GET | `/api/runs?limit=20` | 历史运行（SQLite，重启不丢） |
 | POST | `/api/runs` | 发起一次运行（后台线程） |
@@ -84,6 +85,26 @@ curl.exe -sS -X POST http://127.0.0.1:8000/api/runs `
 ```json
 {"run_id": "run_20261106_205014_0a402b", "status": "running", "trace": "/api/runs/run_20261106_205014_0a402b/trace"}
 ```
+
+### 3.2.1 上传 CSV 新建任务
+
+面板左下角「上传 CSV 新建任务」选文件就会调用这个接口。它收 JSON 文本（不是 multipart，
+不要求 `python-multipart`）；CSV 第一行列名、默认最后一列为预测目标：
+
+```powershell
+$csv = Get-Content .\my_data.csv -Raw -Encoding UTF8
+$body = @{ filename = 'my_data.csv'; content = $csv } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/tasks/upload `
+  -ContentType 'application/json; charset=utf-8' `
+  -Body ([Text.Encoding]::UTF8.GetBytes($body))
+```
+
+可选字段：`target`（目标列名，缺省最后一列）、`task_type`（`binary_classification` /
+`multiclass_classification` / `regression`，缺省自动推断）、`metric`（缺省 accuracy/mae）、
+`threshold`（缺省 0.85 / 0.75 / 0.5）。成功返回 `{"ok": true, "task": {...}, "profile": {...}}`，
+新任务会直接出现在 `GET /api/tasks`；随后用返回的 `task_id` 走 `POST /api/plan/preview` 或
+`POST /api/runs` 即可。常见 400 原因：空文件、少于 10 行、目标列不存在、目标只有一个取值、
+回归目标不是数值、分类某类不足 2 行、类别数超过 50、非 `.csv` 文件名。
 
 ### 3.3 拉取 trace（一次性 / 轮询）
 

@@ -67,6 +67,22 @@ _ESCAPE_PARAMS = {
     },
     "logistic_gd": {"l2": [0.01, 0.1], "epochs": [600, 1000], "lr": [0.05, 0.2]},
     "linear_gd": {"l2": [0.01, 0.1], "epochs": [600, 1000], "lr": [0.02, 0.1]},
+    "extra_trees": {"min_samples_leaf": [2, 3, 5], "n_estimators": [400, 500], "max_depth": [12, 16]},
+    "extra_trees_regressor": {"min_samples_leaf": [2, 3], "n_estimators": [400, 500], "max_depth": [14, 16]},
+    "gradient_boosting": {
+        "n_estimators": [200, 300, 400],
+        "learning_rate": [0.05, 0.2],
+        "max_depth": [2, 4, 6],
+        "min_samples_leaf": [2, 3],
+    },
+    "gradient_boosting_regressor": {
+        "n_estimators": [200, 300, 400],
+        "learning_rate": [0.05, 0.2],
+        "max_depth": [2, 4, 6],
+        "min_samples_leaf": [2, 3],
+    },
+    "knn": {"n_neighbors": [3, 7, 9, 11], "weights": ["uniform", "distance"]},
+    "knn_regressor": {"n_neighbors": [3, 7, 9, 11], "weights": ["uniform", "distance"]},
 }
 
 

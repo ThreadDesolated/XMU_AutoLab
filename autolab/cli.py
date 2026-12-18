@@ -388,10 +388,25 @@ def _cmd_model_info(args) -> int:
     kind = meta.get("model_kind") or (plan.get("model") or {}).get("kind") or type(model_obj).__name__
     model_params = meta.get("model_params") or (plan.get("model") or {}).get("params") or {}
     trained: dict = {"kind": kind}
-    if kind == "random_forest":
+    tree_kinds = (
+        "random_forest",
+        "random_forest_regressor",
+        "extra_trees",
+        "extra_trees_regressor",
+        "gradient_boosting",
+        "gradient_boosting_regressor",
+    )
+    if kind in tree_kinds:
         inner = getattr(model_obj, "model_", None)
         raw_trees = getattr(inner, "estimators_", None)
-        trees = list(raw_trees) if raw_trees is not None else []
+        trees: list = []
+        if raw_trees is not None:
+            for item in list(raw_trees):
+                if hasattr(item, "tree_"):
+                    trees.append(item)
+                elif isinstance(item, (list, tuple)) or hasattr(item, "__len__"):
+                    # GradientBoosting 的 estimators_ 是 (n_estimators, n_classes) 二维数组
+                    trees.extend([sub for sub in item if hasattr(sub, "tree_")])
         node_counts = [int(t.tree_.node_count) for t in trees]
         depths = [int(t.tree_.max_depth) for t in trees]
         raw_importances = getattr(inner, "feature_importances_", None)
@@ -404,7 +419,7 @@ def _cmd_model_info(args) -> int:
         trained.update(
             {
                 "inner": type(inner).__name__,
-                "n_estimators": len(trees),
+                "n_estimators": int(getattr(inner, "n_estimators", len(trees)) or len(trees)),
                 "n_nodes": sum(node_counts),
                 "avg_nodes": round(sum(node_counts) / len(node_counts), 1) if node_counts else None,
                 "max_depth": max(depths) if depths else None,
@@ -529,7 +544,7 @@ def _cmd_model_info(args) -> int:
 
     print("-" * 72)
     print("训练结果")
-    if kind == "random_forest":
+    if kind in tree_kinds:
         print(f"  内部实现: sklearn {trained['inner']}"
               f"  实际树数: {trained['n_estimators']}  总节点数: {trained['n_nodes']}"
               f"  平均节点/树: {trained['avg_nodes']}  最大树深: {trained['max_depth']}")

@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const NODE_NAMES={load_data:'加载数据',profile:'数据画像',goal:'解析实验目标',recipe_hit:'配方检索',plan:'生成实验方案',plan_fallback:'使用保底方案',plan_invalid:'方案校验',execute:'执行与评估',attribute:'失败原因分析',attribute_fallback:'归因回退规则',replan:'调整方案',plan_stalled:'防震荡检查',export:'生成实验报告',error:'实验出错',done:'实验结束'};
 const CAUSES={missing_values_poor_imputation:'缺失值填充不足',class_imbalance:'类别不均衡',metric_weight_mismatch:'权重与指标方向不匹配',feature_scale:'特征未标准化',overfit:'过拟合',underfit:'欠拟合',budget_exceeded:'超出时间预算',execution_failed:'执行失败',unknown_shortfall:'指标未达标'};
 const SOURCE_NAMES={template:'模板规划',attribution:'归因重规划',recipe:'复用同任务配方',transfer:'跨任务配方迁移',reproduce:'按方案复现',llm:'大模型规划'};
-const MODEL_NAMES={nearest_centroid:'最近质心',logistic_gd:'逻辑回归',linear_gd:'线性回归',random_forest:'随机森林',random_forest_regressor:'随机森林回归'};
+const MODEL_NAMES={nearest_centroid:'最近质心',logistic_gd:'逻辑回归',linear_gd:'线性回归',random_forest:'随机森林',random_forest_regressor:'随机森林回归',extra_trees:'极端随机树',extra_trees_regressor:'极端随机树回归',gradient_boosting:'梯度提升',gradient_boosting_regressor:'梯度提升回归',knn:'K 近邻',knn_regressor:'K 近邻回归'};
 const OP_NAMES={impute_zero:'零填充',impute_mean:'均值填充',impute_median:'中位数填充',drop_missing_rows:'删除缺失行',scale_standard:'标准化',onehot:'独热编码',variance_filter:'低方差过滤',log1p:'log1p 变换'};
 
 let tasks=[],active=null,generation=0,busy=false,selected=new Set();
@@ -529,6 +529,64 @@ async function loadStats(){
   }catch(_){$('stats').textContent='配方库 — · 归因库 —'}
 }
 
+function applyCurrentTask(){
+  const t=tasks.find(x=>x.task_id===$('task').value);
+  $('tasknote').textContent=t?.notes||'';
+  target={threshold:t?Number(t.threshold):null,higher:t?!!t.higher_is_better:true};
+  metricName=t?.metric||'';
+  taskHoldoutRatio=t?Number(t.holdout_ratio||0):0;
+  $('target').textContent=t?(target.higher?'≥ ':'≤ ')+target.threshold:'—';
+  updateMetricLabels();
+  renderMetrics();
+  schedulePreview();
+}
+async function refreshTasks(preferredId){
+  const select=$('task');
+  const previous=preferredId||select.value;
+  tasks=await api('/api/tasks');
+  select.replaceChildren();
+  for(const t of tasks){
+    const option=document.createElement('option');
+    option.value=t.task_id;option.textContent=t.name;select.append(option);
+  }
+  if(tasks.some(t=>t.task_id===previous))select.value=previous;
+  else if(tasks.some(t=>t.task_id==='t1_demo'))select.value='t1_demo';
+  select.disabled=false;$('start').disabled=!tasks.length;
+  applyCurrentTask();
+}
+async function readCsvText(file){
+  const buf=await file.arrayBuffer();
+  try{
+    return new TextDecoder('utf-8',{fatal:true}).decode(buf);
+  }catch(_){
+    try{return new TextDecoder('gb18030').decode(buf)}
+    catch(__){return new TextDecoder('utf-8').decode(buf)}
+  }
+}
+
+$('csvfile').onchange=async()=>{
+  const input=$('csvfile');
+  const file=input.files&&input.files[0];
+  if(!file)return;
+  if(file.size>8*1024*1024){
+    message('CSV 文件过大（上限约 8MB），请先截取一份较小的数据。',true);
+    input.value='';return;
+  }
+  message('正在解析 CSV：'+file.name+'…');
+  try{
+    const text=await readCsvText(file);
+    const res=await api('/api/tasks/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:file.name,content:text})});
+    await refreshTasks(res.task.task_id);
+    const p=res.profile||{};
+    const kind={binary_classification:'二分类',multiclass_classification:'多分类',regression:'回归'}[p.task_type]||p.task_type||'';
+    message('已上传 '+p.n_rows+' 行 · '+p.n_features+' 个特征 · 目标 '+p.target+' · '+kind+'。确认或修改「实验目标」后点开始实验。');
+  }catch(e){
+    message('上传失败：'+e.message,true);
+  }finally{
+    input.value='';
+  }
+};
+
 $('start').onclick=async()=>{
   if(busy)return;
   busy=true;$('start').disabled=true;message('正在提交实验…');
@@ -548,15 +606,7 @@ $('start').onclick=async()=>{
   }
 };
 $('task').onchange=()=>{
-  const t=tasks.find(x=>x.task_id===$('task').value);
-  $('tasknote').textContent=t?.notes||'';
-  target={threshold:t?Number(t.threshold):null,higher:t?!!t.higher_is_better:true};
-  metricName=t?.metric||'';
-  taskHoldoutRatio=t?Number(t.holdout_ratio||0):0;
-  $('target').textContent=t?(target.higher?'≥ ':'≤ ')+target.threshold:'—';
-  updateMetricLabels();
-  renderMetrics();
-  schedulePreview();
+  applyCurrentTask();
 };
 $('goal').addEventListener('input',schedulePreview);
 $('refresh').onclick=()=>{history();loadStats()};
@@ -599,24 +649,7 @@ if(SpeechRecognition){
         ?'已检测到大模型配置；调用失败或输出不合规时会自动回退。'
         :'未检测到 DEEPSEEK_API_KEY，将使用模板规划与规则归因。';
     }catch(_){}
-    tasks=await api('/api/tasks');
-    const select=$('task');
-    select.replaceChildren();
-    for(const t of tasks){
-      const option=document.createElement('option');
-      option.value=t.task_id;option.textContent=t.name;select.append(option);
-    }
-    if(tasks.some(t=>t.task_id==='t1_demo'))select.value='t1_demo';
-    select.disabled=false;$('start').disabled=!tasks.length;
-    const current=tasks.find(t=>t.task_id===select.value);
-    $('tasknote').textContent=current?.notes||'';
-    target={threshold:current?Number(current.threshold):null,higher:current?!!current.higher_is_better:true};
-    metricName=current?.metric||'';
-    taskHoldoutRatio=current?Number(current.holdout_ratio||0):0;
-    $('target').textContent=current?(target.higher?'≥ ':'≤ ')+target.threshold:'—';
-    updateMetricLabels();
-    renderMetrics();
-    schedulePreview();
+    await refreshTasks('t1_demo');
     await history();
     loadStats();
   }catch(e){message('无法连接后端，请确认服务已启动后刷新页面。',true)}

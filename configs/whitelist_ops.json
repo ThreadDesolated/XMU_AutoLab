@@ -94,6 +94,61 @@
         "max_depth": {"type": "int", "min": 2, "max": 20, "default": 12},
         "min_samples_leaf": {"type": "int", "min": 1, "max": 20, "default": 1}
       }
+    },
+    "extra_trees": {
+      "desc": "sklearn 极端随机树分类器（需要 scikit-learn；比随机森林更随机，常用于降低方差）",
+      "tasks": ["binary_classification", "multiclass_classification"],
+      "params": {
+        "n_estimators": {"type": "int", "min": 50, "max": 500, "default": 300},
+        "max_depth": {"type": "int", "min": 2, "max": 20, "default": 10},
+        "min_samples_leaf": {"type": "int", "min": 1, "max": 20, "default": 1},
+        "class_weight": {"type": "enum", "values": ["none", "balanced"], "default": "none"}
+      }
+    },
+    "extra_trees_regressor": {
+      "desc": "sklearn 极端随机树回归器（需要 scikit-learn；非线性回归，方差通常低于单棵深树）",
+      "tasks": ["regression"],
+      "params": {
+        "n_estimators": {"type": "int", "min": 50, "max": 500, "default": 300},
+        "max_depth": {"type": "int", "min": 2, "max": 20, "default": 12},
+        "min_samples_leaf": {"type": "int", "min": 1, "max": 20, "default": 1}
+      }
+    },
+    "gradient_boosting": {
+      "desc": "sklearn 梯度提升分类器（需要 scikit-learn；按轮拟合残差，常比随机森林更省树）",
+      "tasks": ["binary_classification", "multiclass_classification"],
+      "params": {
+        "n_estimators": {"type": "int", "min": 50, "max": 400, "default": 150},
+        "learning_rate": {"type": "float", "min": 0.01, "max": 0.5, "default": 0.1},
+        "max_depth": {"type": "int", "min": 2, "max": 8, "default": 3},
+        "min_samples_leaf": {"type": "int", "min": 1, "max": 20, "default": 1}
+      }
+    },
+    "gradient_boosting_regressor": {
+      "desc": "sklearn 梯度提升回归器（需要 scikit-learn；逐轮拟合残差，适合非线性表格回归）",
+      "tasks": ["regression"],
+      "params": {
+        "n_estimators": {"type": "int", "min": 50, "max": 400, "default": 150},
+        "learning_rate": {"type": "float", "min": 0.01, "max": 0.5, "default": 0.1},
+        "max_depth": {"type": "int", "min": 2, "max": 8, "default": 3},
+        "min_samples_leaf": {"type": "int", "min": 1, "max": 20, "default": 1}
+      }
+    },
+    "knn": {
+      "desc": "sklearn K 近邻分类器（需要 scikit-learn；对特征尺度敏感，建议先做 scale_standard）",
+      "tasks": ["binary_classification", "multiclass_classification"],
+      "params": {
+        "n_neighbors": {"type": "int", "min": 1, "max": 30, "default": 5},
+        "weights": {"type": "enum", "values": ["uniform", "distance"], "default": "uniform"}
+      }
+    },
+    "knn_regressor": {
+      "desc": "sklearn K 近邻回归器（需要 scikit-learn；对特征尺度敏感，建议先做 scale_standard）",
+      "tasks": ["regression"],
+      "params": {
+        "n_neighbors": {"type": "int", "min": 1, "max": 30, "default": 5},
+        "weights": {"type": "enum", "values": ["uniform", "distance"], "default": "uniform"}
+      }
     }
   },
   "limits": {

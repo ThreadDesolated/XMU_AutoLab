@@ -40,6 +40,9 @@ DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 TASK_DIR = ROOT / "configs" / "tasks"
+#: 面板上传的 CSV 与生成的临时任务配置，跟内置任务分开放，避免污染出厂配置。
+UPLOAD_DIR = _path("AUTOLAB_UPLOAD_DIR", "data/uploads")
+UPLOAD_TASK_DIR = _path("AUTOLAB_UPLOAD_TASK_DIR", "configs/tasks_uploaded")
 WHITELIST_PATH = ROOT / "configs" / "whitelist_ops.json"
 
 SEED = int(os.environ.get("AUTOLAB_SEED", "42"))
@@ -72,10 +75,12 @@ def load_task_config(task: str) -> dict:
     if not p.exists():
         # 当成任务 id 处理
         p = TASK_DIR / f"{task}.json"
+        if not p.exists():
+            p = UPLOAD_TASK_DIR / f"{task}.json"
     with open(p, encoding="utf-8") as f:
         return json.load(f)
 
 
 def ensure_dirs() -> None:
-    for d in (TRACE_DIR, REPORT_DIR, RAW_DIR, PROCESSED_DIR):
+    for d in (TRACE_DIR, REPORT_DIR, RAW_DIR, PROCESSED_DIR, UPLOAD_DIR, UPLOAD_TASK_DIR):
         d.mkdir(parents=True, exist_ok=True)
