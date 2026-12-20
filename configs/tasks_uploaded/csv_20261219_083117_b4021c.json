@@ -1,0 +1,19 @@
+{
+  "task_id": "csv_20261219_083117_b4021c",
+  "name": "上传数据：covid.test.csv（893 行 · 93 特征）",
+  "task_type": "regression",
+  "data_path": "data/uploads/csv_20261219_083117_b4021c.csv",
+  "target": "worried_finances.2",
+  "metric": "mae",
+  "threshold": 0.5,
+  "higher_is_better": false,
+  "n_splits": 5,
+  "seed": 42,
+  "budget_seconds": 120,
+  "max_rounds": 3,
+  "holdout_ratio": 0.0,
+  "features": null,
+  "notes": "来自上传的 CSV（covid.test.csv）；自动识别目标列 worried_finances.2、任务类型 regression、指标 mae。默认阈值 0.5，可在「实验目标」里改阈值/预算/轮数。",
+  "uploaded": true,
+  "original_filename": "covid.test.csv"
+}

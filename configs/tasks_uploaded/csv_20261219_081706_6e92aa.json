@@ -1,0 +1,19 @@
+{
+  "task_id": "csv_20261219_081706_6e92aa",
+  "name": "上传数据：t1_adult.csv（1000 行 · 14 特征）",
+  "task_type": "binary_classification",
+  "data_path": "data/uploads/csv_20261219_081706_6e92aa.csv",
+  "target": "income",
+  "metric": "accuracy",
+  "threshold": 0.85,
+  "higher_is_better": true,
+  "n_splits": 5,
+  "seed": 42,
+  "budget_seconds": 120,
+  "max_rounds": 3,
+  "holdout_ratio": 0.0,
+  "features": null,
+  "notes": "来自上传的 CSV（t1_adult.csv）；自动识别目标列 income、任务类型 binary_classification、指标 accuracy。默认阈值 0.85，可在「实验目标」里改阈值/预算/轮数。",
+  "uploaded": true,
+  "original_filename": "t1_adult.csv"
+}
