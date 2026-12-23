@@ -73,6 +73,7 @@ class RandomForestWhitelistTest(unittest.TestCase):
         self.assertTrue(any("max_depth" in err for err in errors), errors)
 
 
+@unittest.skipUnless(ADULT_DATA.exists(), "缺少 data/processed/t1_adult.csv")
 class MetricAwareAttributionTest(unittest.TestCase):
     """accuracy 不默认加 balanced；只有 f1_macro 才加，已带 balanced 的 accuracy 方案应建议移除。"""
 
@@ -119,6 +120,7 @@ class MetricAwareAttributionTest(unittest.TestCase):
         self.assertEqual(merged.model["params"].get("class_weight"), "balanced")
 
 
+@unittest.skipUnless(ADULT_DATA.exists(), "缺少 data/processed/t1_adult.csv")
 class ZeroDependencyFallbackTest(unittest.TestCase):
     def test_underfit_falls_back_to_linear_without_sklearn(self) -> None:
         task = _adult_task()

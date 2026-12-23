@@ -22,6 +22,16 @@ from autolab.schemas import Attribution, TaskSpec, ValidationError
 from autolab.tracing import read_trace
 
 
+# 这些用例把所有网络调用都 mock 掉。给一个占位 Key，走「已配置 Key」的分支，
+# 这样在没有 .env / 没有真实 API Key 的机器上（CI、评审环境）也能完整跑通。
+_OFFLINE_KEY = mock.patch.object(config, "API_KEY", "sk-autolab-offline-test")
+_OFFLINE_KEY.start()
+
+
+def tearDownModule() -> None:
+    _OFFLINE_KEY.stop()
+
+
 class LlmChatClientTest(unittest.TestCase):
     def test_missing_key_raises(self) -> None:
         with mock.patch.object(config, "API_KEY", ""):

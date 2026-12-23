@@ -1,10 +1,11 @@
 # AutoLab —— 科研实验自动化智能体
 
-> 第六届厦门大学人工智能挑战赛 · 赛道二（AI 智能体创新赛）
-> 队伍：**泥虾** ｜ 队长：陈传轩 ｜ 队员：张一鸣、陈景祥、张谋谆
+> 作者：**泥虾队**（XMU AI Challenge Team） ｜ 许可证：MIT
+> 仓库：[ThreadDesolated/XMU_AutoLab](https://github.com/ThreadDesolated/XMU_AutoLab)
+> Agent Skill：仓库根目录的 `SKILL.md` 可被 Claude Code / Cursor / Codex CLI 等支持 SKILL.md 的 agent 直接加载
 
-**仓库**：[ThreadDesolated/Xiamen-University-Artificial-Intelligence-Challenge](https://github.com/ThreadDesolated/Xiamen-University-Artificial-Intelligence-Challenge)
-克隆：`git clone https://github.com/ThreadDesolated/Xiamen-University-Artificial-Intelligence-Challenge.git`
+**仓库**：[ThreadDesolated/XMU_AutoLab](https://github.com/ThreadDesolated/XMU_AutoLab)
+克隆：`git clone https://github.com/ThreadDesolated/XMU_AutoLab.git`
 
 AutoLab 让 Agent 像研究生一样做实验：给它一句话目标（例如"把这个数据集验证准确率做到 0.85 以上，预算 2 分钟"），
 它会自主完成 **数据画像 → 实验方案规划 → 沙箱执行 → 指标评估 → 失败归因 → 重规划 → 配方沉淀与复现包交付**，
@@ -63,7 +64,7 @@ python -m autolab replay --run-id <run_id>       # 回放一次运行（演示�
 python -m autolab predict --model reports/<run_id>/model.joblib --csv data.csv   # 用导出的最终模型预测
 python -m autolab model-info --run-id <run_id>                   # 按 run_id 查看模型全貌（超参/特征/重要性）
 python -m autolab run --plan latest              # 用最近一次实验保存的方案原样复现（不用手找 plan.json）
-python -m unittest discover -s tests -v          # 跑测试
+python -m unittest discover -s tests -v          # 跑测试（159 项；缺数据集/Key 时相关用例自动 skip）
 ```
 
 `复现验收.cmd` 优先按交付包里的 `reports/acceptance_1/plan.json` 原样复现；仓库工作树里没有这份验收证据时，
@@ -179,6 +180,17 @@ python -m autolab serve --port 8000
 - 最终模型导出：优先用 `joblib`（scikit-learn 自带）；未安装 joblib 时自动退回标准库
   `pickle`，零依赖的 numpy demo 也能导出 `model.joblib`。
 
+## 作为 Agent Skill 使用
+
+仓库根目录的 `SKILL.md` 按 Agent Skills 规范编写（frontmatter 含 `name` / `description`），可被
+Claude Code、Cursor、Codex CLI 等支持 SKILL.md 的 agent 直接加载；同一份目录也作为免费 Skill
+提交到 Agensi（`README` + `SKILL.md` + `scripts/agensi_check.py`）。
+
+- 环境自检：`python scripts/agensi_check.py`（单文件，只检查 Python 版本与 numpy/pandas）
+- 典型流程：agent 读 `SKILL.md` → `python -m autolab demo` 冒烟 → 按任务跑 `python -m autolab run --task ...`
+- 运行前提：本地 shell + Python 3.10+ + numpy/pandas；浏览器型 agent 无法运行
+- 许可证：MIT（见 `LICENSE`）
+
 ## 目录结构
 
 ```
@@ -219,6 +231,9 @@ python -m autolab serve --port 8000
 │   └── tasks/*.json          # 任务配置（数据路径、目标指标、预算、轮数）
 ├── docs/                     # 设计方案、接口契约、演示剧本、工作流与信息流总览图
 ├── tests/                    # unittest（无需 pytest）
+├── scripts/                  # 辅助脚本（run_demo.ps1、agensi_check.py 环境自检）
+├── SKILL.md                  # Agent Skill 入口（Agent Skills 规范）
+├── LICENSE                   # MIT
 ├── traces/                   # 运行时 trace（git 忽略）
 ├── reports/                  # 运行报告与复现包（git 忽略）
 └── data/                     # 数据集缓存（git 忽略内容）
@@ -292,12 +307,14 @@ python -m autolab serve --port 8000
 
 ## 团队分工
 
-| 成员 | 角色 | 主责 |
-|---|---|---|
-| 陈传轩（队长） | 项目负责人 / Agent 与算法 | 架构与接口、编排与提示词、规划/归因策略、评测协议、语音入口、答辩主讲 |
-| 张一鸣 | 工程 / 后端与执行 | FastAPI+SSE、沙箱执行器、SQLite 配方/归因库、trace 采集回放、部署测试 |
-| 陈景祥 | 算法与实验 | 数据集与指标脚本、算子库、baseline 与演示案例、归因规则与回归 |
-| 张谋谆 | 可视化与交付 | trace 面板前端、复现包/README、演示视频与 PPT、现场第二操作手 |
+> 泥虾队 · XMU AI Challenge Team
+
+| 角色 | 主责 |
+|---|---|
+| 项目负责人 / Agent 与算法 | 架构与接口、编排与提示词、规划/归因策略、评测协议、语音入口、答辩主讲 |
+| 工程 / 后端与执行 | FastAPI+SSE、沙箱执行器、SQLite 配方/归因库、trace 采集回放、部署测试 |
+| 算法与实验 | 数据集与指标脚本、算子库、baseline 与演示案例、归因规则与回归 |
+| 可视化与交付 | trace 面板前端、复现包/README、演示视频与 PPT、现场第二操作手 |
 
 ## 演示与兜底
 

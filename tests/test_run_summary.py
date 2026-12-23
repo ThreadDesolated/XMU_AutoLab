@@ -39,7 +39,7 @@ class BestRoundDeliveryTest(unittest.TestCase):
         ]
         for patch in cls._patches:
             patch.start()
-        raw = config.load_task_config("t1_adult")
+        raw = config.load_task_config("t1_demo")  # 合成数据，无需预先下载 data/
         raw["threshold"] = 0.99  # 抬高阈值，保证没有一轮达标，逼出"最佳轮≠末轮"
         cls.task = TaskSpec.from_dict(raw).validate()
 
